@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parking Gate · Панель охраны</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d121a;color:#f4f7fa;font:16px Arial,sans-serif}
+main,header{max-width:1140px;margin:auto;padding:0 24px}
+header,.row,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:84px;border-bottom:1px solid #2a3442}
+.brand{font-size:22px;font-weight:bold}
+.logo{background:#c0f46d;color:#131b23;border-radius:10px;padding:6px 12px;font-size:26px}
+small,label,p{color:#a6b5c7;font-size:15px}
+h1{font-size:36px;margin:40px 0 10px;letter-spacing:-1px}
+h2{font-size:21px;margin:0}
+.layout{display:grid;grid-template-columns:1.7fr 1fr;gap:22px;margin:28px 0}
+section,form{background:#161e29;border:1px solid #2a3544;border-radius:20px;padding:26px}
+#grid{margin:24px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+button,input{border:1px solid #394657;border-radius:11px;background:#101721;color:inherit;font:inherit;padding:15px;width:100%}
+button{cursor:pointer;font-weight:bold}
+button:hover{border-color:white}
+#grid button{display:grid;gap:9px;background:#1d302e;border-color:#305049;color:#80e1be;padding:17px 3px;font-size:20px}
+#grid .busy{color:#ffbd78;background:#392d28;border-color:#644838}
+#grid .selected{outline:2px solid #c0f46d;outline-offset:2px}
+button span{font:13px Arial}
+svg{width:36px;margin:auto}
+label{display:block;margin:24px 0 9px}
+input{font-size:18px;text-transform:uppercase}
+#enter{margin:14px 0 10px;background:#c0f46d;color:#172014;border:none}
+#exit:disabled{opacity:.45;cursor:default}
+#message{margin-top:18px;padding:16px;border-radius:11px;color:#90efc7;background:#1f3531;line-height:1.5}
+#message.error{background:#41272e;color:#ffacaf;border:1px solid #803e4b}
+#message b{display:block;font-size:19px}
+#current{min-height:38px;line-height:1.5}
+@media(max-width:850px){.layout{grid-template-columns:1fr}#grid{gap:8px}section,form{padding:16px}main,header{padding:0 12px}#grid button{font-size:16px;padding:9px 0}button span{font-size:11px}h1{font-size:29px}.brand{font-size:17px}}
+.settings{margin-top:22px;padding:18px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.settings label{margin:0 0 0 auto}
+.settings input{width:94px;padding:10px}
+.settings button{width:auto;background:#c0f46d;color:#172014;padding:12px 20px}
+#notice{color:#90efc7;font-size:15px}
+#notice.error{color:#ffacaf}
+#notice:empty{display:none}
+h1{margin-top:24px}.layout{margin-top:18px}
+@media(max-width:850px){.settings label{margin:0}.settings h2{width:100%}}
+</style>
+<header><div class="brand"><span class="logo">P</span>Parking Gate</div><small>Панель охраны</small></header>
+<main>
+<h1>Контроль въезда</h1>
+<p>Выберите место на схеме и введите номер автомобиля.</p>
+<form class="settings" novalidate>
+<h2>Настройки</h2>
+<div id="notice" role="status"></div>
+<label for="capacity">Количество мест</label>
+<input id="capacity" type="number" min="1" max="99" step="1">
+<button>Сохранить</button>
+</form>
+<div class="layout">
+<section>
+<div class="row"><h2>Сектор A</h2><small id="count"></small></div>
+<div id="grid"></div>
+<small>Рамкой отмечено выбранное место</small>
+</section>
+<form>
+<div class="row"><h2 id="title"></h2><small id="state"></small></div>
+<p id="current"></p>
+<label for="plate">Госномер автомобиля</label>
+<input id="plate" maxlength="16" autocomplete="off" placeholder="01 A 123 BC">
+<button id="enter">Оформить въезд</button>
+<button id="exit" type="button">Подтвердить выезд</button>
+<div role="status" id="message" hidden></div>
+</form>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+let spots = [], selected = 'A01'
+function render() {
+  if (!spots.some(s => s.id === selected)) selected = spots[0].id
+  const active = spots.find(s => s.id === selected)
+  const taken = spots.filter(s => s.plate).length
+  $('count').textContent = 'Всего ' + spots.length + ' · Свободно ' + (spots.length - taken) + '   ·   Занято ' + taken
+  $('title').textContent = 'Место ' + selected
+  $('state').textContent = active.plate ? 'Занято' : 'Свободно'
+  $('current').textContent = active.plate ? active.plate + ' · с ' + new Date(active.arrival).toLocaleTimeString('ru-RU') : 'Можно оформить въезд'
+  $('exit').disabled = !active.plate
+  $('grid').replaceChildren()
+  for (const spot of spots) {
+    const btn = document.createElement('button')
+    btn.className = (spot.plate ? 'busy ' : '') + (spot.id === selected ? 'selected' : '')
+    btn.innerHTML = '<svg viewBox="0 0 40 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20V12L8 9L12 2H28L32 9L36 12V20H4M8 9H32M8 14H14M26 14H32M8 20V24M32 20V24"/></svg>'
+    const state = document.createElement('span')
+    state.textContent = spot.plate ? 'Занято' : 'Свободно'
+    btn.append(spot.id,state)
+    btn.onclick = () => {
+      selected = spot.id
+      $('message').hidden = true
+      $('plate').value = ''
+      render()
+    }
+    $('grid').append(btn)
+  }
+}
+function message(status, text, error) {
+  const box = $('message')
+  box.hidden = false
+  box.className = error ? 'error' : ''
+  const bold = document.createElement('b')
+  bold.textContent = text
+  box.replaceChildren(status, bold)
+}
+async function load() {
+  try {
+    spots = await (await fetch('/api/spots')).json()
+    $('capacity').value = spots.length
+    render()
+  } catch { message('Ошибка связи','Не удалось загрузить места',true) }
+}
+async function submitCar(action) {
+  const spot = selected
+  try {
+    const res = await fetch('/api/' + action, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({spot,plate:$('plate').value})
+    })
+    const data = await res.json()
+    if (spot === selected) {
+      message('HTTP ' + res.status, data.message, !res.ok)
+      if (res.ok) $('plate').value = ''
+    }
+    await load()
+  } catch { message('Ошибка связи','Сервер недоступен',true) }
+}
+document.querySelector('.settings').onsubmit = async event => {
+  event.preventDefault()
+  const notice = $('notice')
+  $('message').hidden = true
+  try {
+    const res = await fetch('/api/settings', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({count:Number($('capacity').value)})
+    })
+    notice.textContent = (res.ok ? '' : 'HTTP ' + res.status + ' · ') + (await res.json()).message
+    notice.className = res.ok ? '' : 'error'
+    if (res.ok) await load()
+  } catch {
+    notice.className = 'error'
+    notice.textContent = 'Нет связи с сервером'
+  }
+}
+$('capacity').oninput = () => { $('notice').textContent = '' }
+document.querySelector('.layout form').onsubmit = event => {
+  event.preventDefault()
+  submitCar('entry')
+}
+$('exit').onclick = () => {
+  if (confirm('Подтвердить выезд с места ' + selected + '?')) submitCar('exit')
+}
+load()
+</script>
+</html>
